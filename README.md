@@ -23,9 +23,9 @@ For development, you can load this repository's `extension/` folder using Chrome
 
 **Drag it in. Drag it back out.**
 
-Chute is a small basket that sits between your **desktop and your browser**.
+**Meet Chutey, our mascot.** Think of him as a little basket between your **desktop and your browser**: just drag and drop things into him, then drag them back out when you need them.
 
-Drop a file, image, link, or bit of text into Chute. Then drag it back out wherever you actually need it.
+Drop a file, image, link, or bit of text into Chutey. When you're ready, drag it back out wherever you need it.
 
 That is the whole idea.
 
@@ -82,9 +82,9 @@ It is trying to make one very common action feel obvious:
 
 > **I have this thing here. I want it over there.**
 
-### One basket for the browser
+### One Chutey for the browser
 
-You do not need a separate temporary folder for every browser window. Chute gives supported Chromium browsers on the same computer one shared place to hand things off.
+You do not need a separate temporary folder for every browser window. Chutey gives supported Chromium browsers on the same computer one shared place to hand things off.
 
 ### Real files come back out
 
@@ -92,11 +92,11 @@ Chute is not just a list of filenames or copied links. When you preserve a file 
 
 ### It remembers what you removed
 
-The live basket can stay small without becoming disposable. Preserved items move into local history and can be recalled later.
+Chutey can stay uncluttered without losing what you've kept. Preserved items move into local history and can be recalled later.
 
 ### It stays local
 
-Chute does not require a Chute cloud account just to hold your basket. The companion keeps Chute's working files and history on your own computer.
+Chute does not require a cloud account just to keep things in Chutey. The companion keeps Chute's working files and history on your own computer.
 
 ### It can get out of the way
 
@@ -170,7 +170,7 @@ Use only **[Chute — Official Windows Build](https://github.com/thanks-cohn/chu
 2. Download and run [Chute-Setup.exe](https://github.com/thanks-cohn/chute/releases/download/chutey-playback-starter-33-day-working-verified-2026-12-20/Chute-Setup.exe).
 3. Open Chute in your browser.
 
-The companion provides local storage for the files you choose to drop into Chute. The verified build is the owner's known-working Windows reference; clean-install customer testing is pending.
+The companion provides local storage for the files you choose to drop into Chute. The companion keeps the files you choose to drop into Chutey on your own computer.
 
 ### Linux
 
