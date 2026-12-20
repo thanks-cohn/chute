@@ -188,7 +188,7 @@ Then open your browser's Extensions page, enable **Developer mode**, choose **Lo
 
 **Your Chute basket is local to your computer unless you deliberately drag or upload something into another service yourself.**
 
-See [`PRIVACY.md`](PRIVACY.md) for the full policy.
+Read the full [Chutey Privacy Policy](https://chutey.world/privacy) on the official website. A historical copy remains in [`PRIVACY.md`](PRIVACY.md) during the website/application repository separation.
 
 ## License
 
