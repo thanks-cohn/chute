@@ -19,6 +19,7 @@ gates.
 | Benchmark methods and measurements | [PERFORMANCE](PERFORMANCE.md) |
 | Design rationale | [DECISIONS](DECISIONS.md) |
 | August findings and test coverage | [AUDIT](AUDIT.md) |
+| Runtime dependencies, ABI and static builds | [PORTABILITY](PORTABILITY.md) |
 | Build and developer transfer | [HANDOVER](HANDOVER.md) |
 
 Use the [package README](../../linux-worker/package/README.md) for a Garuda

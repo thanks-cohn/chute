@@ -22,6 +22,8 @@ cd ..
 linux-worker/package/package.sh
 ```
 
+See [PORTABILITY.md](PORTABILITY.md) for the separate static package.
+
 Package from a clean beta branch. The build script records the source commit,
 compiler, CPU target, library versions, dependency notices, archive checksum
 and content checksum manifest. Use [TESTING.md](TESTING.md) to re-run the
