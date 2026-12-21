@@ -183,6 +183,9 @@ pub async fn run(
         let result = tokio::task::spawn_blocking(move || {
             let counts = operations.drain();
             let probe = storage.probe();
+            if let Err(error) = &probe {
+                store::log_storage_error("internal_probe", error);
+            }
             let check = match probe {
                 Ok(true) if live && counts.integrity == 0 => Check::Healthy,
                 Ok(false) => Check::IntegrityFailure,

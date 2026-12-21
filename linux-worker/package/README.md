@@ -73,3 +73,34 @@ systemctl --user kill --signal=SIGINT --kill-whom=main chutey-soak
 This keeps the run independent of the terminal. Configure the machine to stay awake
 for an uninterrupted run. User services can stop at logout. Send SIGINT for an
 orderly cancellation and a partial report.
+
+## Btrfs repair candidate for an existing systemd user installation
+
+This candidate is based on `e24dd3a3c6234d94252b3fe3fa330d42a1fd543a`.
+It uses the same basket schema, configuration locations, destination bindings,
+and browser protocol as that revision. Compatibility with the unavailable
+`6c82474ff2aa843ef26b95b77fe1cbe61f2be570` source has not been established.
+Garuda qualification requires actual transfers through the installed service.
+
+1. Verify the archive against its accompanying SHA-256 file. Extract it to a new
+   directory and run `sha256sum -c SHA256SUMS` inside the extracted package.
+2. Stop the existing worker with `systemctl --user stop chutey-linux.service`.
+   Make a private backup or filesystem snapshot of the complete basket,
+   existing program installation, Chutey configuration, and service unit
+   before proceeding. Keep the previous archive and record the installed
+   executable and package identity for rollback.
+3. From the extracted package, run `env -u CHUTE_HOME ./install.sh` as the
+   original user with the same XDG settings. The installer reuses its saved
+   basket path and switches the installed binaries. If the installer reports
+   an unrecognized installation or different basket, stop there and retain
+   the original installation. Keep the installed browser extension.
+4. Use `systemctl --user status chutey-linux.service` to check startup and
+   `journalctl --user -u chutey-linux.service -n 80 --no-pager` to inspect
+   diagnostics. Wait through at least two probe intervals. Upload and
+   download a small test file using the installed browser extension, compare
+   contents, then verify an existing item and any configured destination
+   bindings. Repeat after restarting the service. Startup alone does not
+   establish transfer readiness.
+5. If the candidate fails, stop it and reinstall the previous verified
+   package with its original settings. If it cannot be reinstalled, use the
+   program and unit backup. Keep the basket and its SQLite sidecars together.

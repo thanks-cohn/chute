@@ -15,7 +15,6 @@ use http_body_util::BodyExt;
 use percent_encoding::percent_decode_str;
 use serde_json::json;
 use std::{
-    io,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -59,15 +58,13 @@ const NO_SPACE: Error = Error(StatusCode::INSUFFICIENT_STORAGE, "storage reserve
 const BUSY: Error = Error(StatusCode::SERVICE_UNAVAILABLE, "transfer capacity reached");
 
 fn storage_error(error: anyhow::Error) -> Error {
-    if error.chain().any(|cause| {
-        cause
-            .downcast_ref::<io::Error>()
-            .is_some_and(|e| matches!(e.raw_os_error(), Some(28 | 122)))
-            || cause
-                .downcast_ref::<rusqlite::Error>()
-                .and_then(rusqlite::Error::sqlite_error_code)
-                == Some(rusqlite::ErrorCode::DiskFull)
-    }) {
+    store::log_storage_error("api_storage", &error);
+    let (errno, sqlite_code) = store::storage_error_codes(&error);
+    if error.is::<store::ReserveReached>()
+        || errno == Some(rustix::io::Errno::NOSPC.raw_os_error())
+        || errno == Some(rustix::io::Errno::DQUOT.raw_os_error())
+        || sqlite_code.is_some_and(|code| code & 0xff == rusqlite::ffi::SQLITE_FULL)
+    {
         NO_SPACE
     } else {
         INTERNAL
@@ -457,13 +454,7 @@ async fn upload(
     let available = blocking(move || store.free()).await?;
     let _reservation = {
         let mut reserved = api.reserved.lock().unwrap();
-        if length
-            .saturating_add(*reserved)
-            .saturating_add(store::RESERVE_BYTES)
-            > available
-        {
-            return Err(NO_SPACE);
-        }
+        check_upload_capacity(length, *reserved, available)?;
         *reserved += length;
         Reservation(&api.reserved, length)
     };
@@ -510,7 +501,8 @@ async fn upload(
     let (file, temp) = blocking(move || {
         Ok(tempfile::Builder::new()
             .prefix(".incoming-")
-            .tempfile_in(temp_dir)?
+            .tempfile_in(temp_dir)
+            .context("upload_create_temp")?
             .into_parts())
     })
     .await?;
@@ -533,7 +525,7 @@ async fn upload(
                 .ok_or(BAD)?;
             file.write_all(&data)
                 .await
-                .map_err(|e| storage_error(e.into()))?;
+                .map_err(|e| storage_error(anyhow::Error::new(e).context("upload_write_temp")))?;
         }
     }
     if read != length {
@@ -542,19 +534,30 @@ async fn upload(
             "Upload ended before the declared size",
         ));
     }
-    file.sync_all().await.map_err(|e| storage_error(e.into()))?;
+    file.sync_all()
+        .await
+        .context("upload_sync_temp")
+        .map_err(storage_error)?;
     drop(file);
     let store = api.store.clone();
     let result = blocking(move || {
         if thumbnail.is_some() {
             temp.persist(dir.join(format!("{id}.webp")))
-                .context("thumbnail publication")?;
-            std::fs::File::open(dir)?.sync_all()?;
+                .map_err(|error| error.error)
+                .context("upload_publish_thumbnail")?;
+            std::fs::File::open(dir)
+                .context("upload_open_directory")?
+                .sync_all()
+                .context("upload_sync_directory")?;
             Ok(json!({"ok": true}))
         } else {
             temp.persist_noclobber(dir.join(&id))
-                .context("original publication")?;
-            std::fs::File::open(dir)?.sync_all()?;
+                .map_err(|error| error.error)
+                .context("upload_publish_original")?;
+            std::fs::File::open(dir)
+                .context("upload_open_directory")?
+                .sync_all()
+                .context("upload_sync_directory")?;
             Ok(json!({"file": store.add(id, name, length, mime, source)?}))
         }
     })
@@ -569,4 +572,50 @@ pub fn readiness_proof(nonce: &str, challenge: &str) -> String {
     digest.update(nonce.as_bytes());
     digest.update(challenge.as_bytes());
     format!("{:x}", digest.finalize())
+}
+
+fn check_upload_capacity(length: u64, reserved: u64, available: u64) -> ApiResult<()> {
+    if length
+        .saturating_add(reserved)
+        .saturating_add(store::RESERVE_BYTES)
+        > available
+    {
+        return Err(storage_error(
+            anyhow::Error::new(store::ReserveReached).context("upload_byte_reserve"),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod storage_tests {
+    use super::*;
+
+    #[test]
+    fn upload_keeps_byte_reserve() {
+        assert!(check_upload_capacity(512, 128, store::RESERVE_BYTES + 640).is_ok());
+        assert_eq!(
+            check_upload_capacity(512, 128, store::RESERVE_BYTES + 639)
+                .err()
+                .unwrap()
+                .0,
+            StatusCode::INSUFFICIENT_STORAGE
+        );
+    }
+
+    #[test]
+    fn sqlite_full_reports_code_and_insufficient_storage() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE payload(data BLOB); PRAGMA max_page_count=2;")
+            .unwrap();
+        let error = db
+            .execute("INSERT INTO payload VALUES (zeroblob(65536))", [])
+            .context("upload_sqlite_insert")
+            .unwrap_err();
+        assert_eq!(
+            store::storage_error_codes(&error),
+            (None, Some(rusqlite::ffi::SQLITE_FULL))
+        );
+        assert_eq!(storage_error(error).0, StatusCode::INSUFFICIENT_STORAGE);
+    }
 }

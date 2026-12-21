@@ -242,22 +242,33 @@ impl Store {
                 [],
                 |r| Ok((r.get(0)?, unsigned(r, 1)?)),
             )
-            .optional()?;
+            .optional()
+            .context("probe_select_latest")?;
         let _ = self.free()?;
         if let Some((id, size)) = sample {
             if !valid_id(&id) {
                 return Ok(false);
             }
-            return Ok(safe_file(&self.files.join(id))
-                .is_ok_and(|file| file.metadata().is_ok_and(|metadata| metadata.len() == size)));
+            let file = match safe_file(&self.files.join(id)).context("probe_open_payload") {
+                Ok(file) => file,
+                Err(error) => {
+                    log_storage_error("probe_open_payload", &error);
+                    return Ok(false);
+                }
+            };
+            return Ok(match file.metadata().context("probe_stat_payload") {
+                Ok(metadata) => metadata.len() == size,
+                Err(error) => {
+                    log_storage_error("probe_stat_payload", &error);
+                    false
+                }
+            });
         }
         Ok(true)
     }
 
     pub fn free(&self) -> Result<u64> {
-        let stat = statvfs(&self.state)?;
-        ensure!(stat.f_favail > 64, "storage inode reserve reached");
-        Ok(stat.f_bavail.saturating_mul(stat.f_frsize))
+        free_at(&self.state)
     }
 
     pub fn get(&self, id: &str) -> Result<Option<Item>> {
@@ -363,17 +374,18 @@ impl Store {
         source: String,
     ) -> Result<Item> {
         let mut db = self.db.lock().unwrap();
-        let tx = db.transaction()?;
+        let tx = db.transaction().context("upload_sqlite_begin")?;
         let created_at = stamp();
         tx.execute(
             "INSERT INTO item(id,name,size,mime,created_at,day,source,active) VALUES (?,?,?,?,?,?,?,1)",
             params![id,name,i64::try_from(size)?,mime,created_at,&created_at[..10],source],
-        )?;
+        ).context("upload_sqlite_insert")?;
         tx.execute(
             "INSERT INTO event(item_id,stamp,kind) VALUES (?,?,'add')",
             params![id, created_at],
-        )?;
-        tx.commit()?;
+        )
+        .context("upload_sqlite_event")?;
+        tx.commit().context("upload_sqlite_commit")?;
         Ok(Item {
             id,
             name,
@@ -431,5 +443,89 @@ impl Store {
         }
         tx.commit()?;
         Ok(Some(item))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct ReserveReached;
+
+impl std::fmt::Display for ReserveReached {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("storage reserve reached")
+    }
+}
+
+impl std::error::Error for ReserveReached {}
+
+fn free_at(path: &Path) -> Result<u64> {
+    let stat = statvfs(path).context("storage_statvfs")?;
+    if !inode_reserve_available(stat.f_files, stat.f_favail) {
+        return Err(anyhow::Error::new(ReserveReached).context("storage_inode_reserve"));
+    }
+    Ok(stat.f_bavail.saturating_mul(stat.f_frsize))
+}
+
+pub(crate) fn log_storage_error(fallback: &'static str, error: &anyhow::Error) {
+    let operation = error
+        .downcast_ref::<&'static str>()
+        .copied()
+        .unwrap_or(fallback);
+    let (errno, sqlite_code) = storage_error_codes(error);
+    let os_error = errno.map(|code| std::io::Error::from_raw_os_error(code).to_string());
+    eprintln!(
+        "level=warn event=storage_error operation={operation} errno={} sqlite_code={} os_error={}",
+        serde_json::json!(errno),
+        serde_json::json!(sqlite_code),
+        serde_json::json!(os_error),
+    );
+}
+
+pub(crate) fn storage_error_codes(error: &anyhow::Error) -> (Option<i32>, Option<i32>) {
+    let mut errno = None;
+    let mut sqlite_code = None;
+    for cause in error.chain() {
+        if let Some(io) = cause.downcast_ref::<std::io::Error>() {
+            errno = errno.or(io.raw_os_error());
+        } else if let Some(os) = cause.downcast_ref::<rustix::io::Errno>() {
+            errno = errno.or(Some(os.raw_os_error()));
+        } else if let Some(rusqlite::Error::SqliteFailure(sqlite, _)) =
+            cause.downcast_ref::<rusqlite::Error>()
+        {
+            sqlite_code = Some(sqlite.extended_code.get());
+        }
+    }
+    (errno, sqlite_code)
+}
+
+// Filesystems without a fixed inode pool can report zero total inodes.
+fn inode_reserve_available(total: u64, available: u64) -> bool {
+    total == 0 || available > 64
+}
+
+#[cfg(test)]
+mod inode_reserve_tests {
+    use super::{free_at, inode_reserve_available, storage_error_codes};
+
+    #[test]
+    fn reports_missing_statvfs_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let error = free_at(&temp.path().join("missing")).unwrap_err();
+        assert_eq!(error.downcast_ref::<&str>(), Some(&"storage_statvfs"));
+        assert_eq!(
+            storage_error_codes(&error),
+            (Some(rustix::io::Errno::NOENT.raw_os_error()), None)
+        );
+    }
+
+    #[test]
+    fn accepts_btrfs_inode_reporting() {
+        assert!(inode_reserve_available(0, 0));
+    }
+
+    #[test]
+    fn preserves_the_reserve_when_inodes_are_counted() {
+        assert!(!inode_reserve_available(10_000, 0));
+        assert!(!inode_reserve_available(10_000, 64));
+        assert!(inode_reserve_available(10_000, 65));
     }
 }
