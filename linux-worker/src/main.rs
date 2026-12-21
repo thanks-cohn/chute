@@ -58,7 +58,7 @@ enum Command {
     Reliability {
         #[arg(long)]
         json: bool,
-        #[arg(long, conflicts_with = "record_intervention")]
+        #[arg(long)]
         export: Option<PathBuf>,
         #[arg(long)]
         record_intervention: bool,

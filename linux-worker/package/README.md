@@ -1,7 +1,8 @@
 # Chutey Linux Worker beta
 
 This package contains the native x86-64 Worker for Chute's August Chrome Web Store
-protocol and a standalone qualification harness. It requires Linux glibc 2.34 or later,
+protocol and a standalone qualification harness. The Worker requires glibc 2.34 or later.
+The current harness build references glibc 2.39. Both use
 `libgcc_s.so.1`, and a readable Linux TCP ownership table. Install as your desktop
 user. Chrome Store acceptance on Garuda is pending. Check BUILDINFO and SHA256SUMS
 for executable provenance.
