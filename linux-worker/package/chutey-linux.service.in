@@ -1,0 +1,22 @@
+# chutey-linux-install-v1
+[Unit]
+Description=Chutey Linux Worker
+StartLimitIntervalSec=75
+StartLimitBurst=3
+
+[Service]
+Type=exec
+UMask=0077
+NoNewPrivileges=yes
+Environment=@STORAGE@
+ExecStart=@START@
+ExecStartPost=@READY@
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=25s
+TimeoutStopSec=20s
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=60
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,44 @@
+name: Chutey Linux beta
+on:
+  push:
+    branches: [linux-worker-rust-beta]
+    paths: [linux-worker/**, docs/linux-beta/**, .github/workflows/linux-beta.yml]
+  pull_request:
+    branches: [linux-worker-rust-beta]
+    paths: [linux-worker/**, docs/linux-beta/**, .github/workflows/linux-beta.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Validate Rust and build
+        working-directory: linux-worker
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --release --locked
+      - name: Verify August contract
+        run: |
+          git worktree add --detach .linux-build/august 4c6a9a89620a7de63a0331bbd7f1f5bf403b5d3a
+          export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.linux-build/august/src"
+          python3 linux-worker/tests/reference.py > .linux-build/august-golden.json
+          diff -u linux-worker/tests/august-golden.json .linux-build/august-golden.json
+          python3 linux-worker/tests/compare.py linux-worker/target/release/chutey-worker
+      - name: Isolated native qualification
+        run: linux-worker/target/release/chutey-qualify --profile smoke --out .linux-build/smoke
+      - name: Validate package on the beta branch
+        if: github.ref == 'refs/heads/linux-worker-rust-beta'
+        run: |
+          linux-worker/package/package.sh
+          cd dist/linux-beta
+          sha256sum -c Chutey-Linux-x86_64.tar.gz.sha256
+          tar -xzf Chutey-Linux-x86_64.tar.gz
+          cd Chutey-Linux-x86_64
+          sha256sum -c --quiet SHA256SUMS

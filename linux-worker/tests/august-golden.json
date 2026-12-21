@@ -1,0 +1,299 @@
+{
+  "health": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "ok": true,
+      "service": "chute"
+    }
+  ],
+  "empty_history": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "date": null,
+      "files": [],
+      "previous_date": null,
+      "next_date": null
+    }
+  ],
+  "preflight": [
+    204,
+    {
+      "access-control-allow-origin": "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "forbidden_upload": [
+    403,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "error": "extension origin required"
+    }
+  ],
+  "missing_length": [
+    411,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "error": "Content-Length required"
+    }
+  ],
+  "upload": [
+    201,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "file": {
+        "id": "<id1>",
+        "name": "café.png",
+        "size": 10,
+        "mime": "image/png",
+        "created_at": "<time1>",
+        "active": true
+      }
+    }
+  ],
+  "duplicate": [
+    201,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "file": {
+        "id": "<id2>",
+        "name": "café.png",
+        "size": 0,
+        "mime": "image/png",
+        "created_at": "<time2>",
+        "active": true
+      }
+    }
+  ],
+  "list": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "files": [
+        {
+          "id": "<id2>",
+          "name": "café.png",
+          "size": 0,
+          "mime": "image/png",
+          "created_at": "<time2>",
+          "active": true
+        },
+        {
+          "id": "<id1>",
+          "name": "café.png",
+          "size": 10,
+          "mime": "image/png",
+          "created_at": "<time1>",
+          "active": true
+        }
+      ]
+    }
+  ],
+  "original": [
+    200,
+    {
+      "content-type": "image/png",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+      "content-disposition": "inline; filename=\"caf_.png\""
+    },
+    {
+      "bytes": 10,
+      "sha256": "c5d00cf334e607efbc24a06d0cbbcd8e3af82961b8ac41d68a057f257d2aac3b"
+    }
+  ],
+  "missing_thumb": [
+    404,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "error": "thumbnail not found"
+    }
+  ],
+  "bad_thumb_mime": [
+    400,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "error": "thumbnail must be image/webp"
+    }
+  ],
+  "write_thumb": [
+    201,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "ok": true
+    }
+  ],
+  "read_thumb": [
+    200,
+    {
+      "content-type": "image/webp",
+      "cache-control": "public, max-age=31536000, immutable",
+      "access-control-allow-origin": "*"
+    },
+    {
+      "bytes": 5,
+      "sha256": "05eeec2d70845694d3ba89ad9e1c34b6b4d806275c3c63b84241a40ae4591ca4"
+    }
+  ],
+  "delete": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "removed": true
+    }
+  ],
+  "delete_again": [
+    404,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "removed": false
+    }
+  ],
+  "clear": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "removed": 1
+    }
+  ],
+  "history": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "date": "<utc-day>",
+      "files": [
+        {
+          "id": "<id2>",
+          "name": "café.png",
+          "size": 0,
+          "mime": "image/png",
+          "created_at": "<time2>",
+          "active": false
+        },
+        {
+          "id": "<id1>",
+          "name": "café.png",
+          "size": 10,
+          "mime": "image/png",
+          "created_at": "<time1>",
+          "active": false
+        }
+      ],
+      "previous_date": null,
+      "next_date": null
+    }
+  ],
+  "read_after_clear": [
+    200,
+    {
+      "content-type": "image/png",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+      "content-disposition": "inline; filename=\"caf_.png\""
+    },
+    {
+      "bytes": 10,
+      "sha256": "c5d00cf334e607efbc24a06d0cbbcd8e3af82961b8ac41d68a057f257d2aac3b"
+    }
+  ],
+  "recall": [
+    200,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "file": {
+        "id": "<id1>",
+        "name": "café.png",
+        "size": 10,
+        "mime": "image/png",
+        "created_at": "<time1>",
+        "active": true
+      }
+    }
+  ],
+  "unknown": [
+    404,
+    {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    {
+      "error": "not found"
+    }
+  ],
+  "effects": {
+    "original_sha256": "c5d00cf334e607efbc24a06d0cbbcd8e3af82961b8ac41d68a057f257d2aac3b",
+    "thumbnail_sha256": "05eeec2d70845694d3ba89ad9e1c34b6b4d806275c3c63b84241a40ae4591ca4",
+    "queue": [
+      {
+        "id": "<id1>",
+        "name": "café.png",
+        "stored_name": "<id1>-café.png",
+        "size": 10,
+        "mime": "image/png",
+        "created_at": "<time1>",
+        "source_path": "browser-drop"
+      }
+    ],
+    "history_events": [
+      "add",
+      "add",
+      "remove",
+      "clear",
+      "recall"
+    ]
+  }
+}
