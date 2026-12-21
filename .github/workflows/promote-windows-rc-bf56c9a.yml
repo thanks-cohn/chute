@@ -1,0 +1,72 @@
+name: Promote qualified Windows RC
+
+on:
+  push:
+    branches: [release/windows-rc-bf56c9a]
+    paths: [.github/workflows/promote-windows-rc-bf56c9a.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: thanks-cohn/chute
+      SOURCE: bf56c9a734bfbab8c9ed4b0de673569efb389d65
+      RUN_ID: "50830725199"
+      ARTIFACT_ID: "17452450001"
+      ARTIFACT_DIGEST: c211894c0ec0540e480e82e744ad0935fc42ce22bdb0a89ef4c0accc9624f723
+      TAG: windows-consolidation-rc1
+    steps:
+      - name: Validate and extract the exact owner-qualified build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$RUN_ID" |
+            jq -e --arg source "$SOURCE" '.head_sha == $source and .head_branch == "windows/consolidation" and .conclusion == "success"'
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID" |
+            jq -e --arg source "$SOURCE" --arg digest "sha256:$ARTIFACT_DIGEST" --argjson run "$RUN_ID" \
+              '.workflow_run.id == $run and .workflow_run.head_sha == $source and .digest == $digest and .expired == false'
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip" > qualified.zip
+          printf '%s  qualified.zip\n' "$ARTIFACT_DIGEST" | sha256sum -c -
+          mkdir stage
+          unzip -j qualified.zip 'candidate/Chute-Setup.exe' 'candidate/SHA256SUMS' 'candidate/BUILDINFO' -d stage
+          cd stage
+          tr -d '\r' < BUILDINFO | grep -Fx "source_commit=$SOURCE"
+          tr -d '\r' < BUILDINFO | grep -Fx "run_id=$RUN_ID"
+          sha256sum -c SHA256SUMS
+          sha256sum Chute-Setup.exe | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the prerelease and verify public download bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Official Chute Windows Release Candidate built from commit bf56c9a734bfbab8c9ed4b0de673569efb389d65. The original Actions installer was promoted without rebuilding.
+
+          The owner successfully installed this candidate over the previous Windows installation and confirmed it works with the published Chrome Web Store extension (hpcpnigfadojjmnbflfhkfkallfafajb). The Windows Actions run passed its regression suite, 1,000 transfer cycles, packaged playback and native messaging checks, and a five-minute idle test in a disposable profile.
+
+          Extended reliability, reboot persistence, and a customer clean-install run remain pending.
+
+          Download Chute-Setup.exe and verify its SHA-256 against SHA256SUMS before launching. BUILDINFO identifies the source and Windows build environment.
+
+          [Build and qualification evidence](https://github.com/thanks-cohn/chute/actions/runs/50830725199) · [Previous Windows installer for rollback](https://github.com/thanks-cohn/chute/releases/tag/chutey-playback-starter-33-day-working-verified-2026-12-20)
+          EOF
+          gh release create "$TAG" stage/Chute-Setup.exe stage/SHA256SUMS stage/BUILDINFO \
+            --repo "$REPO" --target "$SOURCE" --title 'Chute — Official Windows Release Candidate 1' \
+            --notes-file notes.md --prerelease --latest=false --draft
+          gh release view "$TAG" --repo "$REPO" --json assets,isDraft,isPrerelease,targetCommitish |
+            jq -e --arg source "$SOURCE" '.isDraft and .isPrerelease and .targetCommitish == $source and ([.assets[].name] | sort) == ["BUILDINFO","Chute-Setup.exe","SHA256SUMS"]'
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease --latest=false
+          mkdir verify
+          for file in Chute-Setup.exe SHA256SUMS BUILDINFO; do
+            curl --fail --silent --show-error --location --retry 3 "https://github.com/$REPO/releases/download/$TAG/$file" -o "verify/$file"
+            cmp "stage/$file" "verify/$file"
+          done
+          (cd verify && sha256sum -c SHA256SUMS)
+          gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha | grep -Fx "$SOURCE"
+          gh release view "$TAG" --repo "$REPO" --json url --jq .url
