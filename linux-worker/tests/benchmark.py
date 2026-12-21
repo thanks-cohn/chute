@@ -13,8 +13,8 @@ from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from urllib.parse import quote
 
-WORKER = Path(sys.argv[1]).resolve()
-OUTPUT = Path(sys.argv[2]).resolve()
+WORKER: Path
+OUTPUT: Path
 ORIGIN = "chrome-extension://hpcpnigfadojjmnbflfhkfkallfafajb"
 SIZE = 8 * 1024 * 1024
 DATA = bytes(range(256)) * (SIZE // 256)
@@ -158,7 +158,9 @@ def benchmark(kind):
 
 
 def main():
-    assert os.path.isabs(OUTPUT)
+    global WORKER, OUTPUT
+    WORKER = Path(sys.argv[1]).resolve()
+    OUTPUT = Path(sys.argv[2]).resolve()
     findings = {
         "environment": "Debian 13 x86_64, AMD EPYC 9V74, 5 vCPUs, overlayfs",
         "reference": "4c6a9a89620a7de63a0331bbd7f1f5bf403b5d3a",

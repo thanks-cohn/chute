@@ -47,3 +47,31 @@ jobs:
           tar -xzf Chutey-Linux-x86_64.tar.gz
           cd Chutey-Linux-x86_64
           sha256sum -c --quiet SHA256SUMS
+
+  qualify-musl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Install pinned Rust target and musl C compiler
+        working-directory: linux-worker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup target add x86_64-unknown-linux-musl
+      - name: Build and qualify native static executables
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+        run: |
+          cd linux-worker
+          cargo build --release --locked --target x86_64-unknown-linux-musl
+          cd ..
+          for binary in chutey-worker chutey-qualify; do
+            file "linux-worker/target/x86_64-unknown-linux-musl/release/$binary"
+            headers=$(readelf -lW "linux-worker/target/x86_64-unknown-linux-musl/release/$binary")
+            dynamic=$(readelf -dW "linux-worker/target/x86_64-unknown-linux-musl/release/$binary")
+            [[ "$headers" != *INTERP* && "$dynamic" != *"(NEEDED)"* ]]
+          done
+          mkdir -p .linux-build
+          linux-worker/target/x86_64-unknown-linux-musl/release/chutey-qualify             --profile smoke --out .linux-build/musl-smoke

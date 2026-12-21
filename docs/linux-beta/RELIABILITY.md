@@ -56,3 +56,10 @@ The harness exercises killed-process restart, retained originals, continued
 monitor recording and graceful stop against its isolated basket. It stores
 periodic snapshots and a final reliability report. Actual suspend, logout
 and reboot remain owner-local tests.
+
+A separate native fault check deliberately shortened a disposable
+original. The Worker returned a sanitized storage error and persisted
+the integrity failure. Restoring the fixture bytes led to a subsequent
+healthy observation and a recorded recovery. The cancellation check
+also confirmed that SIGINT ends an isolated workload, stops its Worker
+gracefully and preserves an explicitly incomplete report.

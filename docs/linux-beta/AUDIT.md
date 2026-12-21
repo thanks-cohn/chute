@@ -20,3 +20,11 @@ captures representative compatibility behavior without using real data.
 
 The Linux CLI targets the service and data administration. The August native
 send/ZIP path is not included. No public-release qualification is asserted.
+
+The preliminary RustSec run found RUSTSEC-2026-0459 in
+`libsqlite3-sys 0.35.0`. The dependency lock now uses
+`libsqlite3-sys 0.41.0` with SQLite 3.55.0. RustSec's advisory snapshot
+`6fe4086e32f60eab01f048dee05c271c9b681994` scanned all 162 locked crate
+entries without finding a vulnerability. The optional crates.io index
+was unavailable during that scan. The advisory database was available
+and applied. This scan does not cover OS libraries outside Cargo.lock.
