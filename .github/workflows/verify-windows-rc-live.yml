@@ -1,0 +1,41 @@
+name: Verify live Windows RC and rollback downloads
+
+on:
+  push:
+    branches: [release/windows-rc-bf56c9a]
+    paths: [.github/workflows/verify-windows-rc-live.yml]
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check production site and verify rollback assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          release=https://github.com/thanks-cohn/chute/releases/tag/windows-consolidation-rc1
+          for attempt in {1..18}; do
+            if curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "https://chuteys.world/?windows-rc-check=$GITHUB_RUN_ID-$attempt" -o index.html &&
+               curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "https://chuteys.world/support?windows-rc-check=$GITHUB_RUN_ID-$attempt" -o support.html &&
+               grep -Fq "href=\"$release\"" index.html && grep -Fq "href=\"$release\"" support.html; then
+              grep -Fq 'href="https://github.com/thanks-cohn/chute/releases/tag/linux-v0.1.0-beta.1"' index.html
+              grep -Fq 'href="https://chromewebstore.google.com/detail/chute/hpcpnigfadojjmnbflfhkfkallfafajb"' index.html
+              echo 'Live Windows RC, Linux, and Chrome Store links verified.'
+              break
+            fi
+            if [[ $attempt == 18 ]]; then
+              echo 'New Windows link was not served by both production pages.'
+              exit 1
+            fi
+            sleep 10
+          done
+          base=https://github.com/thanks-cohn/chute/releases/download/chutey-playback-starter-33-day-working-verified-2026-12-20
+          curl -fsSL --retry 2 "$base/Chute-Setup.exe" -o Chute-Setup.exe
+          curl -fsSL --retry 2 "$base/Chute-Windows-Verified-2026-11-17.zip" -o Chute-Windows-Verified-2026-11-17.zip
+          printf '%s\n' \
+            '3f0b155ec22012c8629feef28d494d3fcfaefe8d255505a31a485c608ee865ed  Chute-Setup.exe' \
+            'ee72c6d4c61a409cf0434a6403fdf0fe11d011a9e71f9400935d985ab140cc6e  Chute-Windows-Verified-2026-11-17.zip' |
+            sha256sum -c -
