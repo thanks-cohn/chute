@@ -9,11 +9,11 @@ The authorized browser Origin is
 | Method and path | Request | Success | Errors |
 | --- | --- | --- | --- |
 | GET /health | Same-UID peer | 200 `{"ok":true,"service":"chute"}` and `X-Chute-Protocol` | 421 Host |
-| GET /api/files | Authorized Origin | 200 `{"files":[item,...]}` | 403 Origin, 500 storage or result limit |
+| GET /api/files | Authorized Origin or absent Origin | 200 `{"files":[item,...]}` | 403 Origin, 500 storage or result limit |
 | GET /api/files/{id} | Opaque ID, optional Range or If-Range | 200 original bytes or 206 selected bytes | 400 malformed ID, 404 unknown ID, 416 unsatisfiable range, 500 unavailable original |
 | HEAD /api/files/{id} | Same rules as GET | Metadata and length, empty body | Same as GET with empty body |
-| GET /api/history | Authorized Origin, optional `date=YYYY-MM-DD` in UTC | 200 `{"date":null,"files":[],"previous_date":null,"next_date":null}` for empty data. Populated days return ISO dates and items | 400 invalid date or duplicate date, 403 Origin, 500 storage or result limit |
-| GET or HEAD /api/thumbnails/{id} | Authorized Origin, optional Range | 200 or 206 WebP bytes, HEAD empty | 400 ID, 403 Origin, 404 unknown/missing, 416 range |
+| GET /api/history | Authorized Origin or absent Origin, optional `date=YYYY-MM-DD` in UTC | 200 `{"date":null,"files":[],"previous_date":null,"next_date":null}` for empty data. Populated days return ISO dates and items | 400 invalid date or duplicate date, 403 Origin, 500 storage or result limit |
+| GET or HEAD /api/thumbnails/{id} | Authorized Origin or absent Origin, optional Range | 200 or 206 WebP bytes, HEAD empty | 400 ID, 403 Origin, 404 unknown/missing, 416 range |
 | POST /api/upload | Authorized Origin, raw bytes and declared length | 201 `{"file":item}` | 400 invalid or truncated input, 403 Origin, 408 body inactivity, 411 missing length, 413 size, 503 capacity, 507 storage reserve |
 | POST /api/clear | Authorized Origin | 200 `{"removed":count}` | 403 Origin, 500 storage |
 | POST /api/recall/{id} | Authorized Origin | 200 `{"file":item}` | 400 ID, 403 Origin, 404 missing history item, 500 original unavailable |
@@ -45,12 +45,21 @@ publication and a transport failure the client can face ambiguous completion.
 
 ## CORS and media
 
-The Worker checks Origin independently of CORS. Privileged requests, including
-basket GET and thumbnail reads, require the exact extension Origin. The
-background service worker and extension UI pages are expected callers. Capture
-actual headers in normal Chrome before accepting compatibility. In particular,
-if Chrome omits Origin on a privileged GET, the Worker rejects the request and
-the beta has a compatibility blocker.
+The pinned Windows Store companion (`4c6a9a8`) served basket, history,
+thumbnail and original reads without requiring Origin. Chrome 159 on Garuda
+was observed omitting Origin and Referer from the toolbar popup's basket GET.
+Linux accepts absent Origin on the same read paths with its existing Host and
+peer checks. There is no Fetch Metadata prerequisite and no CORS grant for
+absent Origin on these paths. An explicitly supplied Origin other than the
+authorized Store Origin is denied on basket and history listings and
+thumbnails. See [SECURITY.md](SECURITY.md) for the browser trust boundary.
+
+Upload and thumbnail POST retain the exact Store Origin check. Clear, recall,
+DELETE and privileged OPTIONS also retain this check. Their behavior is
+unchanged in this candidate. The later Windows source branches contain
+custom-thumbnail and provenance endpoints outside the pinned August Store
+contract, and this candidate does not implement them. Browser verification of
+history, thumbnails, transfers and mutation headers remains pending.
 
 `background.js::attachFile` injects a fetch in the selected tab and
 `content.js::deliverChuteFile` fetches in a content script, so an original's

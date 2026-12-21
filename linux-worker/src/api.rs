@@ -280,7 +280,12 @@ async fn dispatch(api: &Api, req: Request<Body>, host_ok: bool) -> ApiResult<Res
         }
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
-    if !(authorized || read && original) {
+    // The Windows companion served these reads without Origin. Fetch Metadata
+    // is neither an extension identity nor a prerequisite for this client.
+    let originless_read = origin.is_none()
+        && ((method == Method::GET && matches!(path, "/api/files" | "/api/history"))
+            || read && thumbnail);
+    if !(authorized || read && original || originless_read) {
         return Err(FORBIDDEN);
     }
     let store = api.store.clone();

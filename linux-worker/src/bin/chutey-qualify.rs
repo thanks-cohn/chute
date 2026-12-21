@@ -486,14 +486,6 @@ async fn targeted(session: &Session, sandbox: &Path) -> Result<(String, Vec<&'st
     expect_status(
         &session
             .client
-            .get(format!("{}/api/files", session.base))
-            .send()
-            .await?,
-        403,
-    )?;
-    expect_status(
-        &session
-            .client
             .get(format!("{}/health", session.base))
             .header(header::HOST, "unexpected.example")
             .send()
@@ -531,6 +523,8 @@ async fn targeted(session: &Session, sandbox: &Path) -> Result<(String, Vec<&'st
             && cached.bytes().await?.as_ref() == thumbnail,
         "integrity: thumbnail mismatch"
     );
+
+    browser_reads(session, &path, &thumb, thumbnail).await?;
 
     let empty = tempfile::NamedTempFile::new_in(sandbox)?;
     let empty_id = session.upload(1, empty.path(), 0).await?;
@@ -604,12 +598,108 @@ async fn targeted(session: &Session, sandbox: &Path) -> Result<(String, Vec<&'st
         vec![
             "route-contract",
             "host-origin-policy",
+            "originless-browser-reads",
             "thumbnail",
             "ranges-head",
             "empty-duplicate",
             "history-recall",
         ],
     ))
+}
+
+async fn browser_reads(
+    session: &Session,
+    original: &str,
+    thumb: &str,
+    thumbnail: &[u8],
+) -> Result<()> {
+    let browser_request = |method: Method, path: &str| {
+        session
+            .client
+            .request(method, format!("{}{path}", session.base))
+            .header("sec-fetch-site", "none")
+            .header("sec-fetch-mode", "cors")
+            .header("sec-fetch-dest", "empty")
+    };
+    for (route, expected) in [
+        ("/api/files", None),
+        ("/api/history", None),
+        (thumb, Some(thumbnail)),
+        (original, Some(b"original\x00\xff".as_slice())),
+        ("/health", None),
+    ] {
+        let bare_request = session.client.get(format!("{}{route}", session.base));
+        for request in [bare_request, browser_request(Method::GET, route)] {
+            let response = request.send().await?;
+            expect_status(&response, 200)?;
+            ensure!(
+                !response
+                    .headers()
+                    .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+                "originless request received CORS grant"
+            );
+            if let Some(bytes) = expected {
+                ensure!(
+                    response.bytes().await?.as_ref() == bytes,
+                    "originless media mismatch"
+                );
+            } else {
+                let payload: Value = response.json().await?;
+                if route == "/health" {
+                    ensure!(payload["ok"] == true, "health payload mismatch");
+                } else {
+                    ensure!(
+                        payload["files"]
+                            .as_array()
+                            .is_some_and(|files| !files.is_empty()),
+                        "basket payload mismatch"
+                    );
+                }
+            }
+        }
+    }
+
+    for (method, route) in [
+        (Method::POST, "/api/upload"),
+        (Method::POST, "/api/clear"),
+        (Method::POST, "/api/recall/unused"),
+        (Method::POST, thumb),
+        (Method::DELETE, original),
+        (Method::OPTIONS, "/api/upload"),
+    ] {
+        expect_status(&browser_request(method, route).send().await?, 403)?;
+    }
+    for (name, value, status) in [
+        (header::ORIGIN.as_str(), "https://untrusted.example", 403),
+        (header::ORIGIN.as_str(), "null", 403),
+        (
+            header::ORIGIN.as_str(),
+            "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            403,
+        ),
+        (header::HOST.as_str(), "rebound.example", 421),
+    ] {
+        let response = browser_request(Method::GET, "/api/files")
+            .header(name, value)
+            .send()
+            .await?;
+        expect_status(&response, status)?;
+        ensure!(
+            !response
+                .headers()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            "unauthorized request received CORS grant"
+        );
+    }
+    expect_status(
+        &browser_request(Method::GET, "/api/files")
+            .header(header::ORIGIN, STORE_ORIGIN)
+            .header(header::ORIGIN, "https://untrusted.example")
+            .send()
+            .await?,
+        400,
+    )?;
+    Ok(())
 }
 
 async fn begin_aborted_upload(session: &Session) -> Result<tokio::net::TcpStream> {

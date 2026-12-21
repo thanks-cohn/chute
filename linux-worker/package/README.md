@@ -74,9 +74,15 @@ This keeps the run independent of the terminal. Configure the machine to stay aw
 for an uninterrupted run. User services can stop at logout. Send SIGINT for an
 orderly cancellation and a partial report.
 
-## Btrfs repair candidate for an existing systemd user installation
+## Btrfs and origin-less read candidate for an existing systemd user installation
 
-This candidate is based on `e24dd3a3c6234d94252b3fe3fa330d42a1fd543a`.
+The Btrfs repair is based on `e24dd3a3c6234d94252b3fe3fa330d42a1fd543a`;
+this update builds on `feeb3e901ef78bdd930bdda571b137ee377e7ff9` and accepts
+origin-less basket, history and thumbnail reads for the published extension.
+It retains the exact Store Origin check for mutations. Origin-less reads
+provide no extension identity, and a same-user local program or another
+extension with loopback permission can read those routes. Ordinary websites
+receive no CORS grant for private reads.
 It uses the same basket schema, configuration locations, destination bindings,
 and browser protocol as that revision. Compatibility with the unavailable
 `6c82474ff2aa843ef26b95b77fe1cbe61f2be570` source has not been established.
@@ -96,8 +102,8 @@ Garuda qualification requires actual transfers through the installed service.
    the original installation. Keep the installed browser extension.
 4. Use `systemctl --user status chutey-linux.service` to check startup and
    `journalctl --user -u chutey-linux.service -n 80 --no-pager` to inspect
-   diagnostics. Wait through at least two probe intervals. Upload and
-   download a small test file using the installed browser extension, compare
+   diagnostics. Wait through at least two probe intervals. Open the toolbar popup and history, check a thumbnail, then upload and
+   download a small test file using the installed browser extension. Compare
    contents, then verify an existing item and any configured destination
    bindings. Repeat after restarting the service. Startup alone does not
    establish transfer readiness.
