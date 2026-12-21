@@ -43,6 +43,10 @@ def max_upload_bytes() -> int:
 class ChuteHandler(BaseHTTPRequestHandler):
     server_version = "Chute/2"
 
+    # Bound idle header reads as well as body reads so stalled clients do not
+    # keep all request slots indefinitely.
+    timeout = 30
+
     @property
     def store(self) -> Store:
         return self.server.store  # type: ignore[attr-defined]
@@ -424,8 +428,17 @@ class ChuteHandler(BaseHTTPRequestHandler):
                     mime=mime,
                     source_path=source,item_id=operation,
                 )
-        except (OSError, ValueError) as exc:
-            self._json({"error": str(exc) if isinstance(exc,ValueError) else 'File intake interrupted or destination disk/access failed. Check free space and reconcile before retrying.'}, HTTPStatus.BAD_REQUEST)
+        except TimeoutError:
+            self._json({"error": "Upload timed out; check for an existing receipt before retrying"}, HTTPStatus.REQUEST_TIMEOUT)
+            return
+        except OSError as exc:
+            from .runtime_log import safe_exception
+
+            self.log_message("storage operation=upload details=%s", json.dumps(safe_exception(exc)))
+            self._json({"error": "File intake interrupted or destination disk/access failed. Check free space and reconcile before retrying."}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        except ValueError as exc:
+            self._json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             return
         self._json({"file": public_item(item, active=True),"receipt":self.store.upload_receipt(item.id)}, HTTPStatus.CREATED)
 

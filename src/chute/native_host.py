@@ -55,9 +55,13 @@ def _health_url() -> str:
 
 def bridge_alive(timeout: float = 0.35) -> bool:
     try:
-        with urllib.request.urlopen(_health_url(), timeout=timeout) as response:
-            return response.status == 200
-    except (OSError, urllib.error.URLError):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(_health_url(), timeout=timeout) as response:
+            if response.status != 200:
+                return False
+            health = json.loads(response.read(4097))
+            return isinstance(health, dict) and health.get("ok") is True and health.get("service") == "chute"
+    except (OSError, ValueError):
         return False
 
 

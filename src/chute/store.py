@@ -73,9 +73,13 @@ class Store:
     def _read_queue(self) -> list[dict]:
         try:
             data = json.loads(self.queue_path.read_text(encoding="utf-8"))
-            return data if isinstance(data, list) else []
-        except (FileNotFoundError, json.JSONDecodeError):
+        except FileNotFoundError:
             return []
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise OSError("Basket index is unreadable; repair or restore it before writing") from exc
+        if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+            raise OSError("Basket index has an invalid format; repair or restore it before writing")
+        return data
 
     def _write_queue(self, rows: list[dict]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
@@ -84,6 +88,8 @@ class Store:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(rows, handle, separators=(",", ":"), ensure_ascii=False)
                 handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
             os.replace(temp_name, self.queue_path)
         finally:
             if os.path.exists(temp_name):
@@ -125,6 +131,8 @@ class Store:
                 handle.write(_HISTORY_COLUMNS)
             handle.write("\t".join(_encode_field(field) for field in fields))
             handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
 
     def _parse_history_line(self, line: str) -> tuple[str, str, QueueItem] | None:
         if not line or line.startswith("#"):
@@ -375,7 +383,6 @@ class Store:
         remaining = size
         if shutil.disk_usage(directory).free < size + 1024*1024:raise ValueError("Insufficient destination disk space for this file.")
         if destination.exists():raise ValueError("Intake already exists; reconcile its receipt before retrying.")
-        published=False
         import hashlib
         incoming=hashlib.sha256();staging_owned=False
         with _LOCK:
@@ -400,7 +407,7 @@ class Store:
                 while chunk:=verify.read(262144):check();digest.update(chunk)
             if digest.hexdigest()!=incoming.hexdigest() or (expected_sha256 is not None and digest.hexdigest()!=expected_sha256):raise ValueError('Staged file integrity verification failed.')
             check()
-            os.replace(partial, destination);published=True
+            os.replace(partial, destination)
 
             item = QueueItem(
                 id=item_id,
@@ -515,16 +522,19 @@ class Store:
         if found is None or not found[0].mime.startswith("image/"):
             raise ValueError("Thumbnail target is not a known image")
         destination = self.thumbnail_path(item_id)
-        partial = self.thumbs_dir / f".{item_id}.webp.part"
+        fd, partial_name = tempfile.mkstemp(prefix=f".{item_id}-", suffix=".part", dir=self.thumbs_dir)
+        partial = Path(partial_name)
         remaining = size
         try:
-            with partial.open("wb") as handle:
+            with os.fdopen(fd, "wb") as handle:
                 while remaining:
                     chunk = stream.read(min(64 * 1024, remaining))
                     if not chunk:
                         raise ValueError("Thumbnail upload ended before the declared size")
                     handle.write(chunk)
                     remaining -= len(chunk)
+                handle.flush()
+                os.fsync(handle.fileno())
             os.replace(partial, destination)
             return destination
         except Exception:

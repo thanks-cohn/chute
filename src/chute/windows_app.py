@@ -6,16 +6,16 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from .runtime_log import BoundedLog, resource_snapshot, safe_exception
 from .browser_extensions import discover_chute_extension_ids
 from .native_host import (
     allow_extension,
+    bridge_alive,
     install_bundled_native_host,
     register_windows_uninstaller,
     schedule_uninstall,
@@ -25,18 +25,6 @@ from .server import DEFAULT_HOST, DEFAULT_PORT, serve
 _APP_NAME = "Chute"
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _NATIVE_REFRESH_SECONDS = 5.0
-
-
-def _health_url() -> str:
-    return f"http://{DEFAULT_HOST}:{DEFAULT_PORT}/health"
-
-
-def already_running() -> bool:
-    try:
-        with urllib.request.urlopen(_health_url(), timeout=0.35) as response:
-            return response.status == 200
-    except (OSError, urllib.error.URLError):
-        return False
 
 
 def data_dir() -> Path:
@@ -145,16 +133,23 @@ def _stop_old_installed_copy() -> None:
 
 def _copy_installed_exe(source: Path, target: Path) -> None:
     """Replace a just-stopped Chute.exe, tolerating short Windows file-lock lag."""
-    last_error: PermissionError | None = None
-    for _ in range(12):
-        try:
-            shutil.copy2(source, target)
-            return
-        except PermissionError as exc:
-            last_error = exc
-            time.sleep(0.15)
-    if last_error is not None:
-        raise last_error
+    fd, name = tempfile.mkstemp(prefix=".chute-setup-", suffix=".tmp", dir=target.parent)
+    os.close(fd)
+    staged = Path(name)
+    try:
+        shutil.copy2(source, staged)
+        with staged.open("r+b") as handle:
+            os.fsync(handle.fileno())
+        for attempt in range(12):
+            try:
+                os.replace(staged, target)
+                return
+            except PermissionError:
+                if attempt == 11:
+                    raise
+                time.sleep(0.15)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def _refresh_windows_registration(target: Path) -> None:
@@ -219,7 +214,7 @@ def main() -> int:
 
     from .windows_processes import instance_guard
     with instance_guard(installed_exe()) as acquired:
-        if not acquired or already_running(): return 0
+        if not acquired or bridge_alive(): return 0
         # Only the server owner starts discovery; duplicate launches exit.
         _start_native_origin_refresh()
         return _serve_with_logging()
