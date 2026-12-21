@@ -27,6 +27,6 @@ uninstaller errors exit nonzero. Harness exit codes are in [TESTING.md](TESTING.
 Installer programs go under `${XDG_DATA_HOME:-$HOME/.local/share}/chutey-linux`,
 the service under `${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user`, settings
 under the sibling `chutey-linux` config directory, and launchers under
-`$HOME/.local/bin`. The service unit sets the selected basket root. Other
+`$HOME/.local/bin` or an absolute `CHUTE_BIN_DIR` supplied to both install and uninstall. The service unit sets the selected basket root. Other
 Worker environment overrides can be set using a systemd user drop-in or from
 the foreground shell. Invalid values fail visibly at startup.

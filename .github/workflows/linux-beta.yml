@@ -31,6 +31,11 @@ jobs:
           python3 linux-worker/tests/reference.py > .linux-build/august-golden.json
           diff -u linux-worker/tests/august-golden.json .linux-build/august-golden.json
           python3 linux-worker/tests/compare.py linux-worker/target/release/chutey-worker
+      - name: Audit locked dependencies
+        working-directory: linux-worker
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --file Cargo.lock
       - name: Isolated native qualification
         run: linux-worker/target/release/chutey-qualify --profile smoke --out .linux-build/smoke
       - name: Validate package on the beta branch

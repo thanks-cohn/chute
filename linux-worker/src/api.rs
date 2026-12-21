@@ -5,7 +5,7 @@ use crate::{
 use anyhow::Context;
 use axum::{
     Json,
-    body::Body,
+    body::{Body, HttpBody},
     extract::State,
     http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header},
     response::{IntoResponse, Response},
@@ -97,7 +97,13 @@ fn json_response(status: StatusCode, json: impl serde::Serialize) -> Response {
 
 fn with_permit(response: Response, permit: tokio::sync::OwnedSemaphorePermit) -> Response {
     use futures_util::StreamExt;
-    let (parts, body) = response.into_parts();
+    let (mut parts, body) = response.into_parts();
+    if let Some(length) = body.size_hint().exact() {
+        parts.headers.insert(
+            header::CONTENT_LENGTH,
+            HeaderValue::from_str(&length.to_string()).unwrap(),
+        );
+    }
     let stream = futures_util::stream::unfold(
         (body.into_data_stream(), permit),
         |(mut body, permit)| async move { body.next().await.map(|chunk| (chunk, (body, permit))) },

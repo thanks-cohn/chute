@@ -19,3 +19,13 @@ Use isolated baskets and the same disk, fixture sizes and run parameters
 for the two implementations. Resource use under 50 GB objects, 100 GB
 mixed traffic, four concurrent 50 Mb/s media streams, Chrome playback and
 100k history are distinct gates. See [ACCEPTANCE.md](ACCEPTANCE.md).
+
+The repeatable local comparison uses 16 full downloads in four parallel
+connections and three history reads over 100,000 synthetic records per worker.
+Run it on an idle host with the benchmark and Python variables below.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.linux-build/august/src \
+  python3 linux-worker/tests/benchmark.py linux-worker/target/release/chutey-worker \
+  .linux-build/benchmark.json
+```
