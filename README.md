@@ -5,15 +5,15 @@
 
 ## Official Windows Build
 
-**[Download Chute for Windows — Official Windows Build](https://github.com/thanks-cohn/chute/releases/tag/chutey-playback-starter-33-day-working-verified-2026-12-20)**
+**[Download Chute for Windows — Official Windows Release 1](https://github.com/thanks-cohn/chute/releases/tag/windows-consolidation-rc1)**
 
-This is the only recommended Windows companion build. It is the original November 17, 2026 executable, confirmed working by the owner on December 20, 2026. The clean-install customer journey is still pending.
+This is the current recommended Windows companion build. The owner successfully upgraded from the previous Windows installation and confirmed that Release 1 works with the published Chrome Web Store extension. A first-time customer installation, reboot persistence, and extended reliability testing are still pending.
 
 1. Install or keep the [Chute Chrome Web Store extension](https://chromewebstore.google.com/detail/chute/hpcpnigfadojjmnbflfhkfkallfafajb).
-2. Download [Chute-Setup.exe](https://github.com/thanks-cohn/chute/releases/download/chutey-playback-starter-33-day-working-verified-2026-12-20/Chute-Setup.exe).
+2. Download [Chute-Setup.exe](https://github.com/thanks-cohn/chute/releases/download/windows-consolidation-rc1/Chute-Setup.exe) and compare its SHA-256 against [SHA256SUMS](https://github.com/thanks-cohn/chute/releases/download/windows-consolidation-rc1/SHA256SUMS).
 3. Run the installer and open Chute in your browser.
 
-The official release page contains the verified installer and its original build archive. Earlier Windows releases are not recommended for installation.
+The official release page includes the installer, checksum, and build information. The original November 17, 2026 installer is preserved as the [archived rollback build](https://github.com/thanks-cohn/chute/releases/tag/chutey-playback-starter-33-day-working-verified-2026-12-20); it is not the recommended download.
 
 For development, you can load this repository's `extension/` folder using Chrome's Developer mode. Compatibility with the current development extension is not independently confirmed for this specific Windows build.
 
@@ -164,10 +164,10 @@ Neither requires the other.
 
 ### Windows
 
-Use only **[Chute — Official Windows Build](https://github.com/thanks-cohn/chute/releases/tag/chutey-playback-starter-33-day-working-verified-2026-12-20)**.
+Use **[Chute — Official Windows Release 1](https://github.com/thanks-cohn/chute/releases/tag/windows-consolidation-rc1)** for the current Windows companion.
 
 1. Install or keep the [Chute Chrome Web Store extension](https://chromewebstore.google.com/detail/chute/hpcpnigfadojjmnbflfhkfkallfafajb).
-2. Download and run [Chute-Setup.exe](https://github.com/thanks-cohn/chute/releases/download/chutey-playback-starter-33-day-working-verified-2026-12-20/Chute-Setup.exe).
+2. Download [Chute-Setup.exe](https://github.com/thanks-cohn/chute/releases/download/windows-consolidation-rc1/Chute-Setup.exe), verify its SHA-256 against [SHA256SUMS](https://github.com/thanks-cohn/chute/releases/download/windows-consolidation-rc1/SHA256SUMS), then run the installer.
 3. Open Chute in your browser.
 
 The companion provides local storage for the files you choose to drop into Chute. The companion keeps the files you choose to drop into Chutey on your own computer.
